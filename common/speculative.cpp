@@ -279,6 +279,7 @@ struct common_speculative_impl_draft_simple : public common_speculative_impl {
         // keep track of which sequences are still drafting
         int n_drafting = 0;
         std::vector<bool> drafting(n_seq);
+        std::vector<float> p_surv(n_seq, 1.0f); // joint survival probability of the drafted prefix
 
         for (llama_seq_id seq_id = 0; seq_id < (llama_seq_id) n_seq; ++seq_id) {
             auto & dp = dparams[seq_id];
@@ -329,7 +330,12 @@ struct common_speculative_impl_draft_simple : public common_speculative_impl {
                 const llama_token id = cur_p->data[0].id;
 
                 // only collect very high-confidence draft tokens
-                if (cur_p->data[0].p < params.p_min) {
+                p_surv[seq_id] *= cur_p->data[0].p;
+
+                // truncate the draft when the joint survival probability of the whole
+                // prefix becomes too low (cumulative cutoff, ref: DSpark / DeepSpec)
+                if (cur_p->data[0].p < params.p_min ||
+                    (params.p_surv_min > 0.0f && p_surv[seq_id] < params.p_surv_min)) {
                     drafting[seq_id] = false;
                     n_drafting--;
 
@@ -715,6 +721,7 @@ struct common_speculative_impl_draft_eagle3 : public common_speculative_impl {
         // keep track of which sequences are still drafting
         int n_drafting = 0;
         std::vector<bool> drafting(n_seq);
+        std::vector<float> p_surv(n_seq, 1.0f); // joint survival probability of the drafted prefix
 
         const size_t row_bytes = (size_t) n_embd_dec * sizeof(float);
 
@@ -785,7 +792,12 @@ struct common_speculative_impl_draft_eagle3 : public common_speculative_impl {
 
                 // only collect very high-confidence draft tokens
                 // (configurable via --spec-draft-p-min, set to 0.0 to disable early-stop)
-                if (cur_p->data[0].p < params.p_min) {
+                p_surv[seq_id] *= cur_p->data[0].p;
+
+                // truncate the draft when the joint survival probability of the whole
+                // prefix becomes too low (cumulative cutoff, ref: DSpark / DeepSpec)
+                if (cur_p->data[0].p < params.p_min ||
+                    (params.p_surv_min > 0.0f && p_surv[seq_id] < params.p_surv_min)) {
                     drafting[seq_id] = false;
                     n_drafting--;
 
@@ -1160,6 +1172,8 @@ struct common_speculative_impl_draft_dflash : public common_speculative_impl {
 
             auto & result = *dp.result;
 
+            float p_surv = 1.0f; // joint survival probability of the drafted prefix
+
             // greedily read the predicted block at this sequence's noise positions 1..n_block_tokens-1
             for (int32_t i = 1; i < n_block_tokens; ++i) {
                 common_sampler_sample(smpl, ctx_dft, beg + i, true);
@@ -1174,7 +1188,11 @@ struct common_speculative_impl_draft_dflash : public common_speculative_impl {
 
                 const llama_token id = cur_p->data[0].id;
 
-                if (cur_p->data[0].p < params.p_min) {
+                p_surv *= cur_p->data[0].p;
+
+                // per-token and joint (cumulative, DSpark-style) confidence cutoffs
+                if (cur_p->data[0].p < params.p_min ||
+                    (params.p_surv_min > 0.0f && p_surv < params.p_surv_min)) {
                     break;
                 }
 
@@ -1477,6 +1495,7 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
         // keep track of which sequences are still drafting
         int n_drafting = 0;
         std::vector<bool> drafting(n_seq);
+        std::vector<float> p_surv(n_seq, 1.0f); // joint survival probability of the drafted prefix
 
         const size_t row_bytes = (size_t) n_embd * sizeof(float);
 
@@ -1553,7 +1572,12 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
                 const llama_token id = cur_p->data[0].id;
 
                 // only collect very high-confidence draft tokens
-                if (cur_p->data[0].p < params.p_min) {
+                p_surv[seq_id] *= cur_p->data[0].p;
+
+                // truncate the draft when the joint survival probability of the whole
+                // prefix becomes too low (cumulative cutoff, ref: DSpark / DeepSpec)
+                if (cur_p->data[0].p < params.p_min ||
+                    (params.p_surv_min > 0.0f && p_surv[seq_id] < params.p_surv_min)) {
                     drafting[seq_id] = false;
                     n_drafting--;
 

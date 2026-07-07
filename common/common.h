@@ -328,6 +328,8 @@ struct common_params_speculative_draft {
     float p_split = 0.1f; // speculative decoding split probability
     float p_min   = 0.0f; // minimum speculative decoding probability (greedy)
 
+    float p_surv_min = 0.0f; // minimum joint survival probability of the drafted prefix (cumulative product of top-token probs, DSpark-style; 0.0 = disabled)
+
     bool backend_sampling = true; // offload draft sampling to the backend (default: on)
 
     common_params_model mparams;

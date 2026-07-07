@@ -202,6 +202,11 @@ If a draft model is combined with a draftless decoding the draftless decoding ha
 --spec-draft-p-min, --draft-p-min       P
                                         minimum speculative decoding probability (greedy) (default: 0.00)
                                         (env: LLAMA_ARG_SPEC_DRAFT_P_MIN)
+--spec-draft-p-surv-min, --draft-p-surv-min  P
+                                        minimum joint survival probability of the drafted prefix: cumulative
+                                        product of the draft top-token probabilities; the draft is truncated
+                                        when it falls below this threshold (0.0 = disabled) (default: 0.00)
+                                        (env: LLAMA_ARG_SPEC_DRAFT_P_SURV_MIN)
 --spec-draft-ngl, -ngld, --gpu-layers-draft, --n-gpu-layers-draft  N
                                         max. number of draft model layers to store in VRAM, either an exact number, 'auto', or 'all' (default: auto)
                                         (env: LLAMA_ARG_N_GPU_LAYERS_DRAFT)
